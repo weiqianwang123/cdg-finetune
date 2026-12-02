@@ -6,6 +6,7 @@ parameters (qweiw/cdg-checkpoints, abc_yam_v3/99999/params/: 11.6 GB).
     python scripts/fetch.py --root ../data --check  # what is still missing
     python scripts/fetch.py --root ../data --only pour   # one domain's datasets, with the mix
     python scripts/fetch.py --root ../data --only both_stats   # the 2026-12-01 sets, with the mix
+    python scripts/fetch.py --root ../data --only droid   # the real-robot runs: their sets, DROID, pi05_droid
 
 Lays out ``<root>/mirror/abc_sim_224/<name>/``, ``<root>/mirror/abc_130k/part_0k/``
 and ``<root>/checkpoints/abc_yam_v3/99999/params/``. Needs ``huggingface_hub``
@@ -44,6 +45,12 @@ SETS = {  # the fine-tune datasets, by domain
 # Sets kept in another folder of the data repo than mirror/abc_sim_224/: fetched
 # there and linked into <root>/mirror/abc_sim_224/ beside the rest.
 ELSEWHERE = {name: "both_stats_v1/mirror/abc_sim_224" for name in SETS["both_stats"]}
+# The real-robot (DROID, Franka) runs: their program data (both_stats_v1/mirror/qweiw/ in the
+# data repo, linked into <root>/mirror/qweiw/), DROID 1.0.1 itself from its own public repo
+# (lerobot/droid_1.0.1, about 386 GiB, into <root>/mirror/lerobot/droid_1.0.1) and openpi's
+# pi05_droid base (qweiw/cdg-checkpoints pi05_droid/, into <root>/checkpoints/pi05_droid).
+DROID_SETS = ["cdg-hook_toys_v2_program", "cdg-pack_toys_datafarm_program"]
+DROID_REPO, DROID_BASE = "lerobot/droid_1.0.1", "pi05_droid"
 
 
 def patterns(only: str | None) -> list[str]:
@@ -67,10 +74,15 @@ def link(root: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("../data"))
-    parser.add_argument("--only", choices=sorted(SETS), help="one domain's datasets")
+    parser.add_argument(
+        "--only", choices=sorted([*SETS, "droid"]), help="one domain's datasets (droid: the real-robot runs')"
+    )
     parser.add_argument("--check", action="store_true", help="list what is missing")
     args = parser.parse_args()
     root = args.root.resolve()
+    if args.only == "droid":
+        fetch_droid(root, args.check)
+        return
     if args.check:
         link(root)
         missing = []
@@ -100,6 +112,26 @@ def main() -> None:
         max_workers=8,
     )
     print(f"fetched into {root}")
+
+
+def fetch_droid(root: Path, check: bool) -> None:
+    """The real-robot runs' data and base: their sets, DROID 1.0.1, pi05_droid."""
+    places = [root / "mirror" / "qweiw" / n / "meta" / "info.json" for n in DROID_SETS]
+    places += [root / "mirror" / DROID_REPO / "meta" / "info.json"]
+    places += [root / "checkpoints" / DROID_BASE / "assets" / "droid" / "norm_stats.json"]
+    if not check:
+        snapshot_download(DATA_REPO, repo_type="dataset", local_dir=root, max_workers=8,
+                          allow_patterns=[f"both_stats_v1/mirror/qweiw/{n}/*" for n in DROID_SETS])
+        for name in DROID_SETS:
+            target, place = root / "both_stats_v1" / "mirror" / "qweiw" / name, root / "mirror" / "qweiw" / name
+            if target.is_dir() and not place.exists():
+                place.parent.mkdir(parents=True, exist_ok=True)
+                place.symlink_to(target)
+        snapshot_download(CHECKPOINT_REPO, repo_type="model", local_dir=root / "checkpoints",
+                          allow_patterns=[f"{DROID_BASE}/*"], max_workers=8)
+        snapshot_download(DROID_REPO, repo_type="dataset", local_dir=root / "mirror" / DROID_REPO, max_workers=16)
+    missing = [str(p.relative_to(root)) for p in places if not p.is_file()]
+    print("\n".join(missing) if missing else f"the real-robot runs' data is all in {root}")
 
 
 if __name__ == "__main__":

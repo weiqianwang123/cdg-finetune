@@ -68,6 +68,34 @@ what our human-data runs used, and those levelled off by 30k), turn mug 10,000 s
 
 Send back the checkpoints of the last column as for the other runs (section 5), under the same run names (a run's last checkpoint is one step short of its length: 9999, 29999).
 
+## 0c. Two real-robot runs (2026-12-02): π0.5-DROID on a program's Franka episodes
+
+A different base and recipe from the ABC-Sim runs above: openpi's **pi05_droid** fine-tuned on a
+program's real-robot episodes (DROID's Franka setup, 15 Hz, three cameras) mixed half and half
+with **DROID 1.0.1** itself, at **batch 256 for 20,000 steps** (a checkpoint every 5,000), exactly
+as our own run of the human demonstrations of the same task was trained. The data is the plain
+program's (no style ruler).
+
+| run (`--exp-name`, also the config name) | dataset (`mirror/qweiw/<name>`) | episodes | steps | the checkpoints we compare |
+|---|---|---|---|---|
+| `hook_toys_v2_program` | `cdg-hook_toys_v2_program` | 30 | 20,000 | 10000, 19999 (the last) |
+| `pack_toys_datafarm_program` | `cdg-pack_toys_datafarm_program` | 20 | 20,000 | 10000, 19999 (the last) |
+
+`scripts/fetch.py --only droid` fetches the two sets (from the data repo's `both_stats_v1/`,
+linked into `mirror/qweiw/`), DROID 1.0.1 from its own public repo `lerobot/droid_1.0.1`
+(about 386 GiB, into `mirror/lerobot/droid_1.0.1`) and the pi05_droid base (parameters and
+DROID's normalization, copied unchanged from `gs://openpi-assets/checkpoints/pi05_droid` to
+`qweiw/cdg-checkpoints` `pi05_droid/`, so nothing needs `gs://`). DROID's non-idle frame ranges
+are in the openpi fork already (`filters/lerobot_droid_1.0.1.json`).
+
+    uv run --with huggingface_hub python scripts/fetch.py --root ../data --only droid
+    bash scripts/train.sh hook_toys_v2_program --fsdp-devices 4
+    bash scripts/train.sh pack_toys_datafarm_program --fsdp-devices 4
+
+Batch 256 is twice the ABC runs' batch: if `--fsdp-devices 2` on 4 GPUs runs out of memory, give
+a run more GPUs or a larger `--fsdp-devices`. Send back `params/` of the two checkpoints of the
+last column for each (section 5).
+
 ## 1. Hardware: 8-GPU nodes
 
 The model is π0.5 (about 3.4B parameters), fine-tuned in full (no LoRA) at global batch 128.
