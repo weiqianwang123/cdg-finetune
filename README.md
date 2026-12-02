@@ -222,6 +222,44 @@ Run the eight in sequence or in parallel; nothing is shared between them but the
   advance behind a proxy.
 - `--fsdp-devices 2` with batch 128 ran at about 1.75 s per step on 4 B300s.
 
+### Faster steps at the same batch (please do this before the long runs)
+
+The results are compared at a fixed recipe, so **never change** `batch_size`, the learning-rate
+schedule, `num_train_steps` or the data mix. Everything below changes only how a step is computed,
+not what it computes. Our TPU runs take about 2.0 s per step for the batch-256 real-robot runs on an
+8-chip TPU v6e; 4 × B300 at 1.75 s per step for batch 128 is slower than these GPUs should be. Work
+through the list in order. Measure each change on the same run: 300 steps
+(`--num-train-steps 300 --save-interval 1000`, no checkpoint written), with the seconds per step over
+steps 200–300 (the first steps compile and fill the shuffle buffer) and the GPU utilization
+(`nvidia-smi dmon -s u` in another shell). Keep a change only if it is faster.
+
+1. **Is the input the bottleneck?** If the GPUs sit below ~70% utilization, the data loader is the
+   bottleneck: each step decodes every sample's camera videos on the CPU. Raise
+   `--num-workers` (each worker streams its own shard and decodes on its own core): try 16, then
+   32, up to the node's free cores. The two real-robot configs (`hook_toys_v2_program`,
+   `pack_toys_datafarm_program`) leave it at openpi's default of 2, which is almost certainly too few
+   for batch 256 with three cameras. The ABC configs use 8. Keep `work/data/mirror` on a local disk
+   (NVMe), not a network file system.
+2. **One run on all 8 GPUs, not two runs on 4.** The global batch stays the same. Each GPU just takes
+   a smaller share (128/8 = 16 or 256/8 = 32 samples). Running the jobs one after another on 8 GPUs
+   finishes them sooner than running two at once on 4 GPUs each, unless the input is the bottleneck.
+3. **The smallest `--fsdp-devices` that fits.** A B300 has about 288 GB. The full model state (about
+   94 GB) plus the activations fits on one GPU, so `--fsdp-devices 1` (pure data parallel: no
+   parameter gathering in every layer, one gradient all-reduce per step) should be the fastest.
+   If it does not fit, use 2. `--fsdp-devices` must divide the GPU count and the batch.
+4. **Collectives.** `NCCL_NVLS_ENABLE=0` was needed for a run on 4 of a node's 8 GPUs. With all 8,
+   try without it: NVLink SHARP (NVLS) speeds up the all-reduce. Add
+   `--xla_gpu_enable_latency_hiding_scheduler=true` to `XLA_FLAGS` (next to
+   `--xla_gpu_enable_triton_gemm=false`), so that XLA overlaps communication with compute.
+5. **A newer JAX (optional, last).** jax 0.5.3 has no Triton GEMM kernels for Blackwell, so its
+   matrix multiplies fall back to slower ones. A newer `jax[cuda12]` may compile them on B300
+   (`uv pip install -U "jax[cuda12]"` in the fork's environment, then drop
+   `--xla_gpu_enable_triton_gemm=false`). Keep it only if the 300-step loss matches the old
+   one's (about 0.02–0.03) and nothing else breaks.
+
+Please send us the seconds per step before and after, the settings you kept, and the GPU type and
+count, so that we can note them here.
+
 ## 5. What to send back
 
 For every run, the checkpoints we compare (the table in section 0: step 10000 for pouring;
