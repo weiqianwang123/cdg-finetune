@@ -49,7 +49,13 @@ ELSEWHERE = {name: "both_stats_v1/mirror/abc_sim_224" for name in SETS["both_sta
 # data repo, linked into <root>/mirror/qweiw/), DROID 1.0.1 itself from its own public repo
 # (lerobot/droid_1.0.1, about 386 GiB, into <root>/mirror/lerobot/droid_1.0.1) and openpi's
 # pi05_droid base (qweiw/cdg-checkpoints pi05_droid/, into <root>/checkpoints/pi05_droid).
-DROID_SETS = ["cdg-hook_toys_v2_program", "cdg-pack_toys_datafarm_program"]
+DROID_SETS = [
+    "cdg-hook_toys_v2_program",
+    "cdg-pack_toys_datafarm_program",
+    # the time + shape ruler program's episodes (2026-12-02; whether to run them is decided later)
+    "cdg-hook_toys_v2_program_both_stats",
+    "cdg-pack_toys_datafarm_program_both_stats",
+]
 DROID_REPO, DROID_BASE = "lerobot/droid_1.0.1", "pi05_droid"
 
 

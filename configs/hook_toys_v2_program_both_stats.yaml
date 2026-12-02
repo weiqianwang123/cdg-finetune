@@ -1,0 +1,31 @@
+# hook_toys_v2_program_both_stats (cdg-finetune: the time + shape ruler program's episodes; our real-robot DROID-mix recipe, half DROID, batch 256, 20k steps, saves every 5000)
+model:
+  type: pi0
+  action_horizon: 16
+  max_token_len: 200
+  pi05: true
+  discrete_state_input: true
+weight_loader:
+  type: checkpoint
+  params_path: ../data/checkpoints/pi05_droid/params
+data:
+  type: lerobot_droid
+  repo_id:
+  - lerobot/droid_1.0.1
+  - qweiw/cdg-hook_toys_v2_program_both_stats
+  assets:
+    assets_dir: ../data/checkpoints/pi05_droid/assets
+    asset_id: droid
+  base_config:
+    prompt_from_task: true
+  streaming: true
+  nonidle_filter_paths:
+    lerobot/droid_1.0.1: filters/lerobot_droid_1.0.1.json
+    qweiw/cdg-hook_toys_v2_program_both_stats: cdg_run/keep/qweiw__cdg-hook_toys_v2_program_both_stats.json
+  sampling_weights:
+    lerobot/droid_1.0.1: 0.5
+    qweiw/cdg-hook_toys_v2_program_both_stats: 0.5
+batch_size: 256
+num_train_steps: 20000
+save_interval: 5000
+keep_period: 10000

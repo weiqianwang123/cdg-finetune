@@ -96,6 +96,18 @@ Batch 256 is twice the ABC runs' batch: if `--fsdp-devices 2` on 4 GPUs runs out
 a run more GPUs or a larger `--fsdp-devices`. Send back `params/` of the two checkpoints of the
 last column for each (section 5).
 
+### Two more real-robot runs, on hold (2026-12-02): do not run these until we say so
+
+The same recipe and tasks as the two runs above, on the episodes of a second program for each task,
+written against the time + shape style ruler. Everything needed is in place: configs, keep files,
+data in the data repo's `both_stats_v1/mirror/qweiw/`, fetched by `scripts/fetch.py --only droid`.
+We have not decided yet whether to run them; please leave them until we tell you.
+
+| run (`--exp-name`, also the config name) | dataset (`mirror/qweiw/<name>`) | episodes | steps | the checkpoints we compare |
+|---|---|---|---|---|
+| `hook_toys_v2_program_both_stats` | `cdg-hook_toys_v2_program_both_stats` | 30 | 20,000 | 10000, 19999 (the last) |
+| `pack_toys_datafarm_program_both_stats` | `cdg-pack_toys_datafarm_program_both_stats` | 20 | 20,000 | 10000, 19999 (the last) |
+
 ## 1. Hardware: 8-GPU nodes
 
 The model is π0.5 (about 3.4B parameters), fine-tuned in full (no LoRA) at global batch 128.
