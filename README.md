@@ -13,6 +13,25 @@ ABC-Sim), one per dataset, with one fixed recipe. Everything needed is public:
 This README is written to be followed end to end by a person or by a coding agent.
 Every command is given in full. Nothing here needs Google Cloud or TPUs.
 
+## The order to run them in (2026-12-02)
+
+The eight runs of the first batch are done (thank you). The seven new ones, most important first;
+the commands are in the sections named, the speed-up steps in section 4's "Faster steps at the same
+batch":
+
+| order | run | data (fetch) | steps | section |
+|---|---|---|---|---|
+| 1 | `hook_toys_v2_program_both_stats` | real robot, aligned program (`--only droid`) | 20,000 | 0c |
+| 1 | `pack_toys_datafarm_program_both_stats` | real robot, aligned program (`--only droid`) | 20,000 | 0c |
+| 2 | `abc_yam_v3_ft_pour_both_stats100` | ABC-Sim (`--only both_stats`) | 30,000 | 0b |
+| 3 | `hook_toys_v2_program` | real robot, plain program (`--only droid`) | 20,000 | 0c |
+| 3 | `pack_toys_datafarm_program` | real robot, plain program (`--only droid`) | 20,000 | 0c |
+| 4 | `abc_yam_v3_ft_sweeponly_both_stats150` | ABC-Sim (`--only both_stats`) | 30,000 | 0b |
+| 4 | `abc_yam_v3_ft_mug8flip_both_stats60` | ABC-Sim (`--only both_stats`) | 10,000 | 0b |
+
+Runs of the same order may go in either order or side by side. Please send each run's checkpoints
+back as soon as it is done (section 5), not all at the end.
+
 ## 0. What a run is
 
 Each run fine-tunes the base at **batch 128**, mixing its own dataset (50% of every batch)
@@ -96,12 +115,12 @@ Batch 256 is twice the ABC runs' batch: if `--fsdp-devices 2` on 4 GPUs runs out
 a run more GPUs or a larger `--fsdp-devices`. Send back `params/` of the two checkpoints of the
 last column for each (section 5).
 
-### Two more real-robot runs, on hold (2026-12-02): do not run these until we say so
+### Two more real-robot runs (2026-12-02): the time + shape ruler program's episodes
 
 The same recipe and tasks as the two runs above, on the episodes of a second program for each task,
 written against the time + shape style ruler. Everything needed is in place: configs, keep files,
 data in the data repo's `both_stats_v1/mirror/qweiw/`, fetched by `scripts/fetch.py --only droid`.
-We have not decided yet whether to run them; please leave them until we tell you.
+These two come first in the order at the top of this README.
 
 | run (`--exp-name`, also the config name) | dataset (`mirror/qweiw/<name>`) | episodes | steps | the checkpoints we compare |
 |---|---|---|---|---|
