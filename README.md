@@ -52,9 +52,9 @@ are); `scripts/fetch.py --only both_stats` fetches them with the mix and links t
 
 | run (`--exp-name`, also the config name) | dataset (`mirror/abc_sim_224/<name>`) | episodes | steps | the checkpoints we compare |
 |---|---|---|---|---|
-| `abc_yam_v3_ft_pour_both_stats100` | `pour_both_stats100` | 100 | **10,000** (the config's own; cosine decay over 10k) | 5000, 10000 |
-| `abc_yam_v3_ft_mug8flip_both_stats60` | `turn_mug_mug8_both_stats60` | 60 | **10,000** (the config's own) | 5000, 10000 |
-| `abc_yam_v3_ft_sweeponly_both_stats150` | `sweep_only_both_stats150` | 150 | 50,000 | 10000, 20000, 30000, 40000, 50000 |
+| `abc_yam_v3_ft_pour_both_stats100` | `pour_both_stats100` | 100 | **10,000** (the config's own; cosine decay over 10k) | 5000, 9999 (the last) |
+| `abc_yam_v3_ft_mug8flip_both_stats60` | `turn_mug_mug8_both_stats60` | 60 | **10,000** (the config's own) | 5000, 9999 (the last) |
+| `abc_yam_v3_ft_sweeponly_both_stats150` | `sweep_only_both_stats150` | 150 | 50,000 | 10000, 20000, 30000, 40000, 49999 (the last) |
 
 Unlike the pouring configs above, the two 10k configs are written for 10,000 steps (their
 learning rate decays over 10k), so no `--num-train-steps` is needed:
@@ -64,7 +64,7 @@ learning rate decays over 10k), so no `--num-train-steps` is needed:
     bash scripts/train.sh abc_yam_v3_ft_mug8flip_both_stats60 --fsdp-devices 8
     bash scripts/train.sh abc_yam_v3_ft_sweeponly_both_stats150 --fsdp-devices 8
 
-Send the checkpoints back as for the other runs (section 5), under the same run names.
+Send back the checkpoints of the last column as for the other runs (section 5), under the same run names (a run's last checkpoint is one step short of its length: 9999, 49999).
 
 ## 1. Hardware: 8-GPU nodes
 
