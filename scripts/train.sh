@@ -15,7 +15,8 @@ DATA=${DATA:-$HERE/../data}
 [ -f "$HERE/configs/$RUN.yaml" ] || { echo "no config $HERE/configs/$RUN.yaml" >&2; exit 2; }
 [ -d "$OPENPI/scripts" ] || { echo "no openpi checkout at $OPENPI (set OPENPI=...)" >&2; exit 2; }
 [ -d "$DATA/mirror/abc_130k/part_00" ] || { echo "no data at $DATA (run scripts/fetch.py first, or set DATA=...)" >&2; exit 2; }
-[ -d "$OPENPI/cdg_run/assets/abc_yam" ] || cp -r "$HERE/cdg_run" "$OPENPI/cdg_run"
+# The norm statistics and every set's non-idle frame ranges, refreshed each time (new sets bring new ranges).
+mkdir -p "$OPENPI/cdg_run" && cp -r "$HERE/cdg_run/." "$OPENPI/cdg_run/"
 cd "$OPENPI"
 export OPENPI_CONFIG_DIR=$HERE/configs
 export OPENPI_DATA_MIRROR_ROOT=$DATA/mirror

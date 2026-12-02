@@ -5,6 +5,7 @@ parameters (qweiw/cdg-checkpoints, abc_yam_v3/99999/params/: 11.6 GB).
     python scripts/fetch.py --root ../data          # everything (resumable)
     python scripts/fetch.py --root ../data --check  # what is still missing
     python scripts/fetch.py --root ../data --only pour   # one domain's datasets, with the mix
+    python scripts/fetch.py --root ../data --only both_stats   # the 2026-12-01 sets, with the mix
 
 Lays out ``<root>/mirror/abc_sim_224/<name>/``, ``<root>/mirror/abc_130k/part_0k/``
 and ``<root>/checkpoints/abc_yam_v3/99999/params/``. Needs ``huggingface_hub``
@@ -35,16 +36,32 @@ SETS = {  # the fine-tune datasets, by domain
         "hang_mug_mug6_gt1000", "hang_mug_mug6_gt_style1000",
     ],
     "sweep_only": ["sweep_only_gt_diverse150", "sweep_only_gt_diverse_style150"],
-}
+    # 2026-12-01: the programs made with the time + shape style ruler
+    "both_stats": [
+        "pour_both_stats100", "turn_mug_mug8_both_stats60", "sweep_only_both_stats150",
+    ],
+}  # fmt: skip
+# Sets kept in another folder of the data repo than mirror/abc_sim_224/: fetched
+# there and linked into <root>/mirror/abc_sim_224/ beside the rest.
+ELSEWHERE = {name: "both_stats_v1/mirror/abc_sim_224" for name in SETS["both_stats"]}
 
 
 def patterns(only: str | None) -> list[str]:
     """The mirror's folders to fetch, as allow patterns."""
     sets = [s for domain, names in SETS.items() if only in (None, domain) for s in names]
     return (
-        [f"mirror/abc_sim_224/{name}/*" for name in MIX + sets]
+        [f"{ELSEWHERE.get(name, 'mirror/abc_sim_224')}/{name}/*" for name in MIX + sets]
         + [f"mirror/abc_130k/{part}/*" for part in PARTS]
     )
+
+
+def link(root: Path) -> None:
+    """Link the sets fetched into another folder into mirror/abc_sim_224/."""
+    for name, folder in ELSEWHERE.items():
+        target, place = root / folder / name, root / "mirror" / "abc_sim_224" / name
+        if target.is_dir() and not place.exists():
+            place.parent.mkdir(parents=True, exist_ok=True)
+            place.symlink_to(target)
 
 
 def main() -> None:
@@ -55,6 +72,7 @@ def main() -> None:
     args = parser.parse_args()
     root = args.root.resolve()
     if args.check:
+        link(root)
         missing = []
         for name in MIX + [s for names in SETS.values() for s in names]:
             if not (root / "mirror" / "abc_sim_224" / name / "meta" / "info.json").is_file():
@@ -73,6 +91,7 @@ def main() -> None:
         local_dir=root,
         max_workers=8,
     )
+    link(root)
     snapshot_download(
         CHECKPOINT_REPO,
         repo_type="model",

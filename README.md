@@ -41,6 +41,31 @@ for 50,000 steps like the others but are stopped at 10,000 (the comparison point
 domain: pass `--num-train-steps 10000`, as the commands below do). The runs are
 independent: run them in any order, in parallel if the GPUs allow.
 
+## 0b. Three more runs (2026-12-01): the time + shape style ruler
+
+Same recipe and same sizes as above, new data: the program that made each set was synthesized
+in the real-perception setting with a different motion-style ruler (`both_stats_v1`: a window
+of motion scored both as recorded and resampled by its path, so re-timing alone cannot pass it).
+The data repo keeps these sets in their own folder, `both_stats_v1/` (its README says what they
+are); `scripts/fetch.py --only both_stats` fetches them with the mix and links them into
+`mirror/abc_sim_224/`, so the runs read them like the others.
+
+| run (`--exp-name`, also the config name) | dataset (`mirror/abc_sim_224/<name>`) | episodes | steps | the checkpoints we compare |
+|---|---|---|---|---|
+| `abc_yam_v3_ft_pour_both_stats100` | `pour_both_stats100` | 100 | **10,000** (the config's own; cosine decay over 10k) | 5000, 10000 |
+| `abc_yam_v3_ft_mug8flip_both_stats60` | `turn_mug_mug8_both_stats60` | 60 | **10,000** (the config's own) | 5000, 10000 |
+| `abc_yam_v3_ft_sweeponly_both_stats150` | `sweep_only_both_stats150` | 150 | 50,000 | 10000, 20000, 30000, 40000, 50000 |
+
+Unlike the pouring configs above, the two 10k configs are written for 10,000 steps (their
+learning rate decays over 10k), so no `--num-train-steps` is needed:
+
+    uv run --with huggingface_hub python scripts/fetch.py --root ../data --only both_stats
+    bash scripts/train.sh abc_yam_v3_ft_pour_both_stats100 --fsdp-devices 8
+    bash scripts/train.sh abc_yam_v3_ft_mug8flip_both_stats60 --fsdp-devices 8
+    bash scripts/train.sh abc_yam_v3_ft_sweeponly_both_stats150 --fsdp-devices 8
+
+Send the checkpoints back as for the other runs (section 5), under the same run names.
+
 ## 1. Hardware: 8-GPU nodes
 
 The model is π0.5 (about 3.4B parameters), fine-tuned in full (no LoRA) at global batch 128.
