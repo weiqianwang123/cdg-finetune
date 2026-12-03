@@ -195,6 +195,22 @@ Check that JAX sees the GPUs:
 cd openpi && uv run python -c "import jax; print(jax.devices())"
 ```
 
+### On a rented machine (Lambda, RunPod, ...)
+
+`scripts/setup_box.sh` does section 2 (and, with an argument, section 3) on a fresh machine in one go:
+it installs uv and git-lfs, clones the fork at its pinned commit beside this repo, syncs its
+environment, checks that JAX sees the GPUs, and fetches the data a set of runs needs. It is safe
+to run again.
+
+```bash
+mkdir -p ~/work && cd ~/work && git clone https://github.com/weiqianwang123/cdg-finetune.git
+export HF_TOKEN=...   # a token that can read qweiw/cdg-checkpoints (gated)
+bash cdg-finetune/scripts/setup_box.sh droid        # the real-robot runs; or both_stats, or nothing
+```
+
+Run long jobs inside `tmux` so that a dropped SSH connection does not stop them, and terminate the
+machine once its checkpoints are pushed (section 5): rented machines bill until terminated.
+
 ## 3. Data and the base checkpoint (once, about 130 GB)
 
 ```bash
