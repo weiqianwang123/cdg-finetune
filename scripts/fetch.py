@@ -53,6 +53,7 @@ DROID_SETS = [
     "cdg-hook_toys_v2_program",
     "cdg-pack_toys_datafarm_program",
     # the time + shape ruler program's episodes (2026-12-02; whether to run them is decided later)
+    "cdg-hook_toys_v2_program_both_stats_15hz",  # re-collected at a true 15 Hz (2026-12-03)
     "cdg-hook_toys_v2_program_both_stats",
     "cdg-pack_toys_datafarm_program_both_stats",
 ]
