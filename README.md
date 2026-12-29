@@ -138,7 +138,7 @@ HF_TOKEN=... uv run --with huggingface_hub python scripts/push_checkpoint.py \
 
 That puts `params/` under `abc_yam_real_v1/<step>/` in `qweiw/cdg-checkpoints`, where our
 evaluation reads it (we add the run's norm statistics beside it ourselves). Also the console logs
-(`abc_yam_real_v1_smoke.log`, `abc_yam_real_v1.log`). Keep the last checkpoint (99999) whole on
+(`abc_yam_real_v1.log`). Keep the last checkpoint (99999) whole on
 disk, `train_state/` included, until we confirm we have everything; the others' `train_state/` can go
 once their `params/` are pushed.
 
