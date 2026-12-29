@@ -102,32 +102,19 @@ HF_TOKEN=... uv run --with huggingface_hub python scripts/fetch.py --root ../dat
 uv run --with huggingface_hub python scripts/fetch.py --root ../data --only real_base --check   # "all in"
 ```
 
-Then, on all 8 GPUs of a node, the settings section 4's "Faster steps at the same batch" arrived at:
-one run on all 8 GPUs, the smallest `--fsdp-devices` that fits (1 on B300, pure data parallel; 2 if
-step 1 fails with `RESOURCE_EXHAUSTED`), the loader workers raised, the latency-hiding scheduler,
-and without `NCCL_NVLS_ENABLE=0` (it was needed on 4 of 8 GPUs; with all 8, try without it first
-and set it only if the first collective fails as before). If you kept other settings from that
-list, use those. **First a smoke test of 300 steps** (no checkpoint written; a few minutes after
-compilation):
-
-```bash
-cd work/cdg-finetune
-export XLA_FLAGS="--xla_gpu_enable_triton_gemm=false --xla_gpu_enable_latency_hiding_scheduler=true"
-bash scripts/train.sh abc_yam_real_v1 --fsdp-devices 1 --num-workers 16 \
-    --num-train-steps 300 --save-interval 1000 2>&1 | tee abc_yam_real_v1_smoke.log
-```
-
-Check in the smoke test: JAX sees 8 devices (the first line `train.sh` prints); the base loads from
+Then the run, on all 8 GPUs of a node, with the settings your earlier runs established (section 4,
+"Faster steps at the same batch"): `--fsdp-devices 2` as in those runs (1 if you already moved to pure
+data parallel on the B300s), `--num-workers 16` or more, the latency-hiding scheduler, and
+`NCCL_NVLS_ENABLE=0` only if you still need it. No smoke test is needed: the base loads from
 `../data/checkpoints/pi05_base/params` and the norm statistics from
-`cdg_run/abc_yam_real_v1/assets/abc_yam`; the loss falls over the 300 steps (it starts higher than
-the fine-tunes' 0.02–0.03: this base has never seen the YAM or its cameras); the seconds per step
-over steps 200–300 and the GPU utilization (`nvidia-smi dmon -s u`). Then the run itself, in
-`tmux`, with the same settings (and `--resume` after any interruption):
+`cdg_run/abc_yam_real_v1/assets/abc_yam`; the first loss is higher than the fine-tunes' 0.02–0.03 (this
+base has never seen the YAM or its cameras) and falls within the first few hundred steps. Run it in
+`tmux` (and `--resume` after any interruption):
 
 ```bash
 cd work/cdg-finetune
 export XLA_FLAGS="--xla_gpu_enable_triton_gemm=false --xla_gpu_enable_latency_hiding_scheduler=true"
-bash scripts/train.sh abc_yam_real_v1 --fsdp-devices 1 --num-workers 16 2>&1 | tee abc_yam_real_v1.log
+bash scripts/train.sh abc_yam_real_v1 --fsdp-devices 2 --num-workers 16 2>&1 | tee abc_yam_real_v1.log
 # interrupted? the same command with --resume added
 ```
 
