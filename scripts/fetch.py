@@ -7,11 +7,13 @@ parameters (qweiw/cdg-checkpoints, abc_yam_v3/99999/params/: 11.6 GB).
     python scripts/fetch.py --root ../data --only pour   # one domain's datasets, with the mix
     python scripts/fetch.py --root ../data --only both_stats   # the 2026-12-01 sets, with the mix
     python scripts/fetch.py --root ../data --only droid   # the real-robot runs: their sets, DROID, pi05_droid
+    python scripts/fetch.py --root ../data --only real_base   # abc_yam_real_v1: the 8 real parts and pi05_base
 
 Lays out ``<root>/mirror/abc_sim_224/<name>/``, ``<root>/mirror/abc_130k/part_0k/``
 and ``<root>/checkpoints/abc_yam_v3/99999/params/``. Needs ``huggingface_hub``
-(``uv run --with huggingface_hub python scripts/fetch.py ...``). No token is
-needed: both repos are public.
+(``uv run --with huggingface_hub python scripts/fetch.py ...``). The data repo
+is public; the checkpoints repo is gated, so the base parameters need
+``HF_TOKEN=...`` (a read token whose account has accepted its terms).
 """
 
 import argparse
@@ -60,6 +62,10 @@ DROID_SETS = [
     "cdg-pack_toys_datafarm_program_both_stats",
 ]
 DROID_REPO, DROID_BASE = "lerobot/droid_1.0.1", "pi05_droid"
+# The real-data-only base abc_yam_real_v1 (2026-12-28): the eight real parts alone (no abc_sim_224 set)
+# and openpi's pi05_base parameters (copied unchanged from gs://openpi-assets/checkpoints/pi05_base/params
+# to qweiw/cdg-checkpoints pi05_base/params, into <root>/checkpoints/pi05_base/params).
+REAL_BASE = "pi05_base"
 
 
 def patterns(only: str | None) -> list[str]:
@@ -84,13 +90,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("../data"))
     parser.add_argument(
-        "--only", choices=sorted([*SETS, "droid"]), help="one domain's datasets (droid: the real-robot runs')"
+        "--only",
+        choices=sorted([*SETS, "droid", "real_base"]),
+        help="one domain's datasets (droid: the real-robot runs'; real_base: abc_yam_real_v1's parts and base)",
     )
     parser.add_argument("--check", action="store_true", help="list what is missing")
     args = parser.parse_args()
     root = args.root.resolve()
     if args.only == "droid":
         fetch_droid(root, args.check)
+        return
+    if args.only == "real_base":
+        fetch_real_base(root, args.check)
         return
     if args.check:
         link(root)
@@ -141,6 +152,19 @@ def fetch_droid(root: Path, check: bool) -> None:
         snapshot_download(DROID_REPO, repo_type="dataset", local_dir=root / "mirror" / DROID_REPO, max_workers=16)
     missing = [str(p.relative_to(root)) for p in places if not p.is_file()]
     print("\n".join(missing) if missing else f"the real-robot runs' data is all in {root}")
+
+
+def fetch_real_base(root: Path, check: bool) -> None:
+    """The real-data-only base's data: the eight abc_130k parts and pi05_base's parameters."""
+    places = [root / "mirror" / "abc_130k" / part / "meta" / "info.json" for part in PARTS]
+    places += [root / "checkpoints" / REAL_BASE / "params" / "_METADATA"]
+    if not check:
+        snapshot_download(DATA_REPO, repo_type="dataset", local_dir=root, max_workers=8,
+                          allow_patterns=[f"mirror/abc_130k/{part}/*" for part in PARTS])
+        snapshot_download(CHECKPOINT_REPO, repo_type="model", local_dir=root / "checkpoints",
+                          allow_patterns=[f"{REAL_BASE}/params/*"], max_workers=8)
+    missing = [str(p.relative_to(root)) for p in places if not p.is_file()]
+    print("\n".join(missing) if missing else f"abc_yam_real_v1's data is all in {root}")
 
 
 if __name__ == "__main__":

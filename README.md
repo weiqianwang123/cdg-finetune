@@ -1,26 +1,31 @@
 # cdg-finetune: π0.5 fine-tunes on CDG's ABC-Sim program data, on GPUs
 
 Eight fine-tunes of the same base policy (π0.5 post-trained on the dual-YAM arms in
-ABC-Sim), one per dataset, with one fixed recipe. Everything needed is public:
+ABC-Sim), one per dataset, with one fixed recipe; and, since 2026-12-28, the post-training
+of a new base on real-robot data alone (`abc_yam_real_v1`, the first section below).
+Everything needed is public:
 
 | what | where |
 |---|---|
 | training code | the openpi fork [weiqianwang123/openpi](https://github.com/weiqianwang123/openpi) at commit `df653adb3e1bf957ed5897fb7b62a6209f872be2` (pinned below) |
-| base checkpoint | Hugging Face model repo `qweiw/cdg-checkpoints`, folder `abc_yam_v3/99999/params/` (the parameters alone, 11.6 GB; `train_state/` is not needed) |
+| base checkpoint | Hugging Face model repo `qweiw/cdg-checkpoints`, folder `abc_yam_v3/99999/params/` (the parameters alone, 11.6 GB; `train_state/` is not needed); for `abc_yam_real_v1`, openpi's `pi05_base/params/` in the same repo (11.6 GB) |
 | datasets | Hugging Face dataset repo `qweiw/cdg-abc-data`, folder `mirror/` (LeRobot v3.0 datasets: the eight fine-tune sets and the training mix, about 125 GB) |
 | recipes | `configs/*.yaml` in this repo, one per run; `cdg_run/` (norm statistics and the datasets' non-idle frame ranges) |
 
 This README is written to be followed end to end by a person or by a coding agent.
 Every command is given in full. Nothing here needs Google Cloud or TPUs.
 
-## The order to run them in (2026-12-02)
+## The order to run them in (2026-12-28)
 
-The eight runs of the first batch are done (thank you). The seven new ones, most important first;
-the commands are in the sections named, the speed-up steps in section 4's "Faster steps at the same
-batch":
+The eight runs of the first batch are done (thank you), and so are the real-robot runs of 12-02.
+**The next run is the new base, `abc_yam_real_v1`, before anything else**; the section right below
+has everything for it. The rest of the table is the earlier order, kept for reference (the
+commands are in the sections named, the speed-up steps in section 4's "Faster steps at the same
+batch"):
 
 | order | run | data (fetch) | steps | section |
 |---|---|---|---|---|
+| **0 (next)** | **`abc_yam_real_v1`** | **real robot: ABC-130k's 8 parts alone + `pi05_base` (`--only real_base`)** | **100,000** | **the section below** |
 | 1 | `hook_toys_v2_program_both_stats` | real robot, aligned program (`--only droid`) | 20,000 | 0c |
 | 1 | `pack_toys_datafarm_program_both_stats` | real robot, aligned program (`--only droid`) | 20,000 | 0c |
 | 2 | `abc_yam_v3_ft_pour_both_stats100` | ABC-Sim (`--only both_stats`) | 30,000 | 0b |
@@ -31,6 +36,124 @@ batch":
 
 Runs of the same order may go in either order or side by side. Please send each run's checkpoints
 back as soon as it is done (section 5), not all at the end.
+
+## abc_yam_real_v1: a real-data-only π0.5 base (2026-12-28, the next run)
+
+**What it is.** A new base policy: openpi's `pi05_base` (π0.5 before any robot-specific
+post-training) post-trained on **ABC-130k's real-robot episodes alone**: the eight LeRobot parts
+`mirror/abc_130k/part_00..07` of the data repo (70.2 GiB; 9,686 episodes, 30.6 M frames, 283 h of
+teleoperation on the dual-YAM stations, 194 task prompts). **No simulator data** (none of the
+`abc_sim_224` sets), no other dataset, nothing else mixed in. Everything else is the recipe of the
+current base `abc_yam_v3` (which mixed these parts half and half with ABC-Sim's human data), so the
+two bases differ in their data only.
+
+**Why.** The fine-tunes so far start from `abc_yam_v3`, a base that has seen the simulator. For
+real-robot work we want a base that has not: a policy post-trained on the stations' data only,
+which fine-tunes on real data will start from, and against which the sim-mixed base can be
+compared. The 100k × 256 budget (25.6 M samples) is the same the sim-mixed base had.
+
+**The data.** The parts were written by `cdg.train.abc.convert_cache` from ABC-130k's train split:
+every task **except the seven held out of our post-training** (`cdg.train.abc.HELD_OUT_REAL`:
+turn the mug right side up, put the plastic bottles in the bin, sweep away the paper scraps from
+the table, and loading plates / bowls / cups / mixed dishes into the dish rack), 50 episodes of
+each remaining task, every task mixed into every part in random order. We checked the eight parts
+on the Hub: 194 distinct prompts, none of the seven held-out ones. Each frame: the three cameras
+at 224 × 224, the 14-dimensional state and action (each arm's six joints and its gripper) at
+30 Hz; the parts have no idle-frame filter (`keep_ranges`), every frame is trained on, as in
+`abc_yam_v3`. With no `sampling_weights` in the config, openpi draws from the eight parts in
+proportion to their frames (they are within 4% of one another).
+
+**The recipe** (`configs/abc_yam_real_v1.yaml`, generated by CDG's `scripts/train/abc_yam.py
+train --dry-run` with `--tasks none`; the same as `abc_yam_v3.yaml` except for the dataset list, no
+sampling weights, no validation, and the checkpoint cadence):
+
+| field | value | as `abc_yam_v3`? |
+|---|---|---|
+| model | π0.5 (`pi05: true`), `discrete_state_input`, action horizon 30, 200 tokens | same |
+| initial weights | `pi05_base/params` (openpi's; `../data/checkpoints/pi05_base/params`) | same |
+| data | `abc_130k/part_00..07`, `lerobot_aloha` reader, `adapt_to_pi: false` | 8 parts instead of 17 sim sets + 8 parts |
+| actions | absolute joints (`use_delta_joint_actions: false`), grippers absolute | same |
+| norm statistics | **its own**, computed on the eight parts alone (`cdg_run/abc_yam_real_v1/assets/abc_yam/norm_stats.json`; 500k sampled frames) | recomputed (the mix's stay in `cdg_run/assets/abc_yam/`) |
+| learning rate | cosine, warm-up 1,000 steps, 2.5e-5 → 2.5e-6 over 100,000 steps | same |
+| batch / steps | **256** × **100,000** | same |
+| streaming | shuffle buffer 20,000, `anchor_stride` 6, 12 loader workers (raise with `--num-workers`) | same |
+| checkpoints | every 5,000 steps; those at multiples of 10,000 kept, the others replaced (`keep_period`) | v3 saved every 200 (spot TPUs) and kept every 5,000 |
+| validation | none (`val_*` absent) | v3 validated every 5,000 steps |
+| Weights & Biases | off (`scripts/train.sh` passes `--no-wandb-enabled`; do not set `CDG_WANDB_PROJECT`); keep the console log | off here too |
+
+This run's batch is 256 (as the 0c real-robot runs), not the ABC fine-tunes' 128: the rule in
+section 1 about `batch_size: 128` is about those fine-tunes. Do not change the batch, the schedule,
+the steps or the data here either.
+
+**Disk.** The eight parts 70.2 GiB, `pi05_base/params` 11.6 GiB. A checkpoint folder with its
+`train_state/` is roughly 60 GB (the parameters alone 11.6 GB); ten are kept (10,000 … 90,000 and
+the last, 99,999) plus the latest 5,000-step one, so budget about 0.7 TB under
+`work/openpi/checkpoints/abc_yam_real_v1/`, or delete each pushed step's `train_state/` (keep the
+last one's: it lets the run be resumed or extended).
+
+**Commands** (section 2's layout: `work/openpi`, `work/cdg-finetune`, `work/data`; pull this repo
+first: `git -C work/cdg-finetune pull`). The data and the base:
+
+```bash
+cd work/cdg-finetune
+# HF_TOKEN: the data repo is public, but qweiw/cdg-checkpoints (pi05_base) is gated: the same token
+# you fetched pi05_droid with (a read token whose account has accepted the repo's terms)
+HF_TOKEN=... uv run --with huggingface_hub python scripts/fetch.py --root ../data --only real_base
+uv run --with huggingface_hub python scripts/fetch.py --root ../data --only real_base --check   # "all in"
+```
+
+Then, on all 8 GPUs of a node, the settings section 4's "Faster steps at the same batch" arrived at:
+one run on all 8 GPUs, the smallest `--fsdp-devices` that fits (1 on B300, pure data parallel; 2 if
+step 1 fails with `RESOURCE_EXHAUSTED`), the loader workers raised, the latency-hiding scheduler,
+and without `NCCL_NVLS_ENABLE=0` (it was needed on 4 of 8 GPUs; with all 8, try without it first
+and set it only if the first collective fails as before). If you kept other settings from that
+list, use those. **First a smoke test of 300 steps** (no checkpoint written; a few minutes after
+compilation):
+
+```bash
+cd work/cdg-finetune
+export XLA_FLAGS="--xla_gpu_enable_triton_gemm=false --xla_gpu_enable_latency_hiding_scheduler=true"
+bash scripts/train.sh abc_yam_real_v1 --fsdp-devices 1 --num-workers 16 \
+    --num-train-steps 300 --save-interval 1000 2>&1 | tee abc_yam_real_v1_smoke.log
+```
+
+Check in the smoke test: JAX sees 8 devices (the first line `train.sh` prints); the base loads from
+`../data/checkpoints/pi05_base/params` and the norm statistics from
+`cdg_run/abc_yam_real_v1/assets/abc_yam`; the loss falls over the 300 steps (it starts higher than
+the fine-tunes' 0.02–0.03: this base has never seen the YAM or its cameras); the seconds per step
+over steps 200–300 and the GPU utilization (`nvidia-smi dmon -s u`). Then the run itself, in
+`tmux`, with the same settings (and `--resume` after any interruption):
+
+```bash
+cd work/cdg-finetune
+export XLA_FLAGS="--xla_gpu_enable_triton_gemm=false --xla_gpu_enable_latency_hiding_scheduler=true"
+bash scripts/train.sh abc_yam_real_v1 --fsdp-devices 1 --num-workers 16 2>&1 | tee abc_yam_real_v1.log
+# interrupted? the same command with --resume added
+```
+
+**Expected pace.** Your 4 × B300 ran batch 128 at 1.75 s per step (`--fsdp-devices 2`); batch 256
+on 8 × B300 should take about 2 s per step, so 100,000 steps about **55 hours** (plus a few minutes'
+compilation; the first steps are slower while the 20,000-sample shuffle buffer fills). If the GPUs
+sit below ~70% utilization the loader is the bottleneck: raise `--num-workers` (32, 48, …, up to the
+node's free cores; the data decodes three 224 × 224 videos per sample). Please send the seconds per
+step and the settings used, as before.
+
+**What to send back, and when.** The parameters of each kept checkpoint **as it lands** (every
+10,000 steps, about every 5.5 hours; the last one is step 99999, one short of 100,000), to the model
+repo under the run's name, one call per step (section 5's script, a write token from us):
+
+```bash
+cd work/cdg-finetune
+HF_TOKEN=... uv run --with huggingface_hub python scripts/push_checkpoint.py \
+    --run abc_yam_real_v1 --step 10000 --repo qweiw/cdg-checkpoints
+# then --step 20000, 30000, ... 90000, and 99999
+```
+
+That puts `params/` under `abc_yam_real_v1/<step>/` in `qweiw/cdg-checkpoints`, where our
+evaluation reads it (we add the run's norm statistics beside it ourselves). Also the console logs
+(`abc_yam_real_v1_smoke.log`, `abc_yam_real_v1.log`). Keep the last checkpoint (99999) whole on
+disk, `train_state/` included, until we confirm we have everything; the others' `train_state/` can go
+once their `params/` are pushed.
 
 ## 0. What a run is
 

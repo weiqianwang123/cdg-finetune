@@ -5,6 +5,7 @@
 #   bash scripts/setup_box.sh                 # code and environment only
 #   HF_TOKEN=... bash scripts/setup_box.sh droid        # + the real-robot runs' data (DROID ~387 GiB)
 #   HF_TOKEN=... bash scripts/setup_box.sh both_stats   # + the ABC-Sim runs' data (~130 GB)
+#   HF_TOKEN=... bash scripts/setup_box.sh real_base    # + the real-data-only base's data (8 parts + pi05_base, ~82 GiB)
 # HF_TOKEN is needed for the data: qweiw/cdg-checkpoints (the base checkpoints) is gated.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
